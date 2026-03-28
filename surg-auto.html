@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SurgicalCore - Acceso Seguro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { background-color: #f0f3f5; font-family: 'Public Sans', sans-serif; color: #1b1b1b; font-size: 14px; margin: 0; padding: 0; }
+        .nih-header { background-color: #0a355e; border-bottom: 4px solid #205493; }
+        .card-clinical { background: white; border: 1px solid #d6d7d9; border-top: 4px solid #205493; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .monitor-lcd { background: #0a0a0a; border: 1px solid #323a45; border-radius: 4px; color: #4ade80; }
+        .tab-btn-nih { transition: all 0.2s; border-left: 4px solid transparent; text-align: left; padding: 1rem; border-bottom: 1px solid #d6d7d9; width: 100%; cursor: pointer;}
+        .tab-btn-nih:hover { background-color: #f0f3f5; }
+        .tab-btn-nih.active { background-color: #f0f3f5; border-left-color: #0071bc; font-weight: bold; color: #0071bc; }
+        .tab-btn-nih.active-red { background-color: #fef2f2; border-left-color: #dc2626; color: #dc2626; font-weight: bold; }
+        .density-compact input, .density-compact select { padding: 0.25rem; font-size: 0.8rem; border: 1px solid #71767a; border-radius: 2px; width: 100%; }
+        .density-compact label { font-weight: 600; font-size: 0.75rem; color: #5c727d; display: block; margin-bottom: 2px; }
+        
+        /* Spinner Loader */
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #205493; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; display: none; margin: 0 auto;}
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="login-view" class="min-h-screen flex items-center justify-center bg-[#0a355e]">
+        <div class="bg-white p-8 rounded shadow-2xl w-full max-w-md border-t-8 border-[#205493]">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-[#0a355e] tracking-tight uppercase">SurgicalCore</h1>
+                <p class="text-xs text-gray-500 mt-1">SISTEMA DE GESTIÓN QUIRÚRGICA AUTORIZADA</p>
+            </div>
+            
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">ID Institucional (Email)</label>
+                    <input type="email" id="email" required class="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-[#205493] focus:border-transparent">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Credencial de Acceso (Password)</label>
+                    <input type="password" id="password" required class="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-[#205493] focus:border-transparent">
+                </div>
+                
+                <div id="login-error" class="text-red-600 text-xs font-bold text-center hidden"></div>
+                
+                <button type="submit" id="btn-login" class="w-full bg-[#0071bc] hover:bg-[#205493] text-white font-bold py-2 px-4 rounded transition-colors uppercase tracking-wider mt-4">
+                    Autenticar
+                </button>
+                <div class="loader mt-2" id="login-loader"></div>
+            </form>
+            <p class="text-[10px] text-center text-gray-400 mt-6">Acceso restringido a personal médico afiliado. IP monitoreada.</p>
+        </div>
+    </div>
+
+    <div id="dashboard-view" class="hidden pb-10">
+        
+        <header class="nih-header text-white p-4 shadow-lg mb-6 sticky top-0 z-50">
+            <div class="container mx-auto flex justify-between items-center">
+                <div class="flex items-center gap-6">
+                    <div class="border-r border-blue-400 pr-6">
+                        <h1 class="text-xl font-bold tracking-tight uppercase">SurgicalCore</h1>
+                        <p class="text-[10px] italic text-blue-200" id="user-display">Dr. Connectado</p>
+                    </div>
+                    <div class="text-xs space-y-1 font-mono bg-blue-950 p-2 rounded border border-blue-800">
+                        <p><strong>PACIENTE:</strong> VALERY, V. (ID: 2026-QX)</p>
+                        <p><strong>ESTADO:</strong> POST-OP INMEDIATO (Día 0)</p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <button onclick="window.triggerAlert()" class="bg-red-600 hover:bg-red-700 text-white text-xs px-4 py-2 font-bold rounded shadow-md uppercase tracking-wider">
+                        Emergencia (Code Blue)
+                    </button>
+                    <button onclick="window.logout()" class="bg-transparent border border-white hover:bg-white hover:text-[#0a355e] text-white text-xs px-4 py-2 font-bold rounded shadow-md uppercase transition">
+                        Cerrar Sesión
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div class="container mx-auto px-4 grid grid-cols-12 gap-6">
+            
+            <aside class="col-span-12 lg:col-span-3 space-y-6">
+                
+                <div class="card-clinical p-4">
+                    <h3 class="text-[#205493] font-bold border-b border-gray-200 mb-3 pb-1 uppercase text-xs tracking-wider">Monitoreo Clínico Global</h3>
+                    <div class="space-y-3 text-sm">
+                        <div class="flex justify-between items-center">
+                            <span class="font-semibold text-gray-700 cursor-help" title="Modified Early Warning Score">MEWS Score</span>
+                            <span class="font-bold text-lg text-green-700 bg-green-100 px-3 py-1 rounded">1 (Estable)</span>
+                        </div>
+                        <div class="flex justify-between items-center border-t border-gray-100 pt-2">
+                            <span class="font-semibold text-gray-700 cursor-help" title="Escala Visual Analógica del Dolor">Escala EVA (Dolor)</span>
+                            <span class="font-bold text-lg text-orange-600 bg-orange-100 px-3 py-1 rounded">4 / 10</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-clinical p-4 density-compact">
+                    <h3 class="text-[#205493] font-bold border-b border-gray-200 mb-3 pb-1 uppercase text-xs tracking-wider">Evaluación de Riesgos</h3>
+                    <form class="space-y-2">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label>ASA Score</label>
+                                <select><option>I</option><option>II</option><option>III</option><option>IV</option></select>
+                            </div>
+                            <div><label>RCRI (Cardio)</label>
+                                <select><option>Clase I</option><option>Clase II</option><option>Clase III</option></select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 border-t pt-2 mt-2">
+                            <div><label>Alvarado</label><input type="number" min="0" max="10" placeholder="0-10"></div>
+                            <div><label>Caprini (TEV)</label><input type="number" min="0" max="10" value="5" class="text-orange-600 font-bold"></div>
+                        </div>
+                        <button type="button" class="w-full bg-[#0071bc] text-white font-bold text-xs p-2 rounded mt-3 hover:bg-[#205493] uppercase">Fijar Parámetros</button>
+                    </form>
+                </div>
+            </aside>
+
+            <main class="col-span-12 lg:col-span-6 space-y-6">
+                <div class="monitor-lcd p-4 shadow-inner">
+                    <div class="flex justify-between text-[10px] text-gray-500 font-mono mb-2">
+                        <span>STREAMING HL7 | SOURCE: BED_UNIT_102A</span>
+                        <span class="animate-pulse text-red-500">● SIGNAL_OK</span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-4 items-center">
+                        <div class="col-span-3 h-28 bg-black/30 rounded border border-gray-800 relative overflow-hidden">
+                            <canvas id="ekgCanvas" class="absolute inset-0 w-full h-full"></canvas>
+                        </div>
+                        <div class="col-span-1 border-l border-gray-800 pl-4 space-y-2 font-mono">
+                            <div class="border-b border-gray-800 pb-1">
+                                <p class="text-[10px] text-green-400">FC (bpm)</p>
+                                <p class="text-3xl font-bold text-green-400" id="hr-val">78</p>
+                            </div>
+                            <div class="border-b border-gray-800 pb-1">
+                                <p class="text-[10px] text-cyan-300">SPO2 (%)</p>
+                                <p class="text-3xl font-bold text-cyan-300">98</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-clinical p-4">
+                    <h3 class="text-[#205493] font-bold mb-4 uppercase text-xs tracking-wider">Volumen Dinámico vs Ritmo Diurético</h3>
+                    <div class="h-64 relative">
+                        <canvas id="mixedChart"></canvas>
+                    </div>
+                </div>
+            </main>
+
+            <aside class="col-span-12 lg:col-span-3 space-y-6">
+                <div class="card-clinical p-4">
+                    <h3 class="text-[#205493] font-bold border-b border-gray-200 mb-3 pb-1 uppercase text-xs tracking-wider">Croquis de Sala Quirúrgica</h3>
+                    <div class="bg-gray-100 aspect-video flex items-center justify-center border border-gray-300 rounded overflow-hidden relative">
+                        <div class="absolute inset-0 grid grid-cols-2 gap-1 p-1 font-mono text-[10px] text-center">
+                            <div class="bg-green-100 border-2 border-green-600 text-green-900 font-bold flex flex-col justify-center shadow-inner">
+                                <span>CAMA 1</span><span class="text-[8px] font-normal">VALERY, V.</span>
+                            </div>
+                            <div class="bg-gray-200 border-2 border-gray-400 text-gray-500 flex flex-col justify-center">DISPONIBLE</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-clinical p-4">
+                    <h3 class="text-[#205493] font-bold border-b border-gray-200 mb-3 pb-1 uppercase text-xs tracking-wider">Drenajes y Sondas (24h)</h3>
+                    <div class="space-y-2 text-sm density-compact font-mono">
+                        <div class="flex justify-between items-center bg-yellow-50 p-1 border">
+                            <span class="font-semibold text-yellow-900">Sonda Foley (cc)</span>
+                            <input type="number" class="w-16 text-right" value="1200">
+                        </div>
+                        <div class="flex justify-between items-center bg-red-50 p-1 border text-red-800">
+                            <span class="font-bold">Jackson-Pratt</span>
+                            <input type="number" class="w-16 text-right" value="280">
+                        </div>
+                        <div class="flex justify-between items-center bg-gray-50 p-1 border">
+                            <span>Blake</span>
+                            <input type="number" class="w-16 text-right" value="50">
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <section class="col-span-12 card-clinical overflow-hidden">
+                <div class="flex flex-col lg:flex-row h-[500px]">
+                    <div class="lg:w-1/4 bg-gray-50 border-r border-gray-200 flex flex-col overflow-y-auto">
+                        <div class="p-4 bg-[#205493] text-white font-bold text-xs uppercase tracking-wider border-b-4 border-[#0a355e]">
+                            Expediente Electrónico
+                        </div>
+                        <button onclick="window.switchDoc('ingreso', this)" class="tab-btn-nih active">1. Nota de Ingreso</button>
+                        <button onclick="window.switchDoc('evolucion', this)" class="tab-btn-nih">2. Evolución (SOAP)</button>
+                        <button onclick="window.switchDoc('preop', this)" class="tab-btn-nih">3. Protocolo Preoperatorio</button>
+                        <button onclick="window.switchDoc('intraop', this)" class="tab-btn-nih">4. Nota Operatoria</button>
+                        <button onclick="window.switchDoc('postop', this)" class="tab-btn-nih">5. Cuidados Postoperatorios</button>
+                        <button onclick="window.switchDoc('egreso', this)" class="tab-btn-nih">6. Resumen de Egreso</button>
+                    </div>
+
+                    <div class="lg:w-3/4 flex flex-col bg-white">
+                        <div class="p-3 bg-gray-100 border-b border-gray-200 flex justify-between items-center">
+                            <span id="doc-title" class="font-bold text-[#205493] uppercase text-sm tracking-wide">Nota de Ingreso</span>
+                            <button class="bg-[#0071bc] hover:bg-[#205493] text-white text-xs px-4 py-1.5 font-bold rounded shadow-sm">
+                                Guardar (Firma Criptográfica)
+                            </button>
+                        </div>
+                        <textarea id="doc-editor" class="flex-grow p-6 font-mono text-sm bg-[#fafafa] focus:outline-none focus:ring-2 focus:ring-blue-200 leading-relaxed" spellcheck="false"></textarea>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script type="module">
+        // 1. Importaciones de Firebase SDK v9+
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-analytics.js";
+
+        // 2. Tu Configuración de Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyBKk8UxZj7uL3GLGHEsk0-b-Kou8KPZ86E",
+            authDomain: "civ-automation.firebaseapp.com",
+            projectId: "civ-automation",
+            storageBucket: "civ-automation.firebasestorage.app",
+            messagingSenderId: "962722641516",
+            appId: "1:962722641516:web:7c95f3dfe3edd265f60a49",
+            measurementId: "G-MDLPBSTDNP"
+        };
+
+        // 3. Inicializar Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const analytics = getAnalytics(app);
+
+        // Referencias del DOM
+        const loginView = document.getElementById('login-view');
+        const dashboardView = document.getElementById('dashboard-view');
+        const loginForm = document.getElementById('login-form');
+        const loginError = document.getElementById('login-error');
+        const loginLoader = document.getElementById('login-loader');
+        const btnLogin = document.getElementById('btn-login');
+
+        // 4. Observador de Estado de Autenticación
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                // Usuario logueado
+                loginView.classList.add('hidden');
+                dashboardView.classList.remove('hidden');
+                document.getElementById('user-display').innerText = `Usuario: ${user.email}`;
+                
+                // Inicializar Gráficos solo cuando el dashboard es visible
+                initDashboardScripts(); 
+            } else {
+                // Usuario no logueado
+                dashboardView.classList.add('hidden');
+                loginView.classList.remove('hidden');
+            }
+        });
+
+        // 5. Lógica de Login
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            
+            loginError.classList.add('hidden');
+            btnLogin.classList.add('hidden');
+            loginLoader.style.display = 'block';
+
+            signInWithEmailAndPassword(auth, email, password)
+                .then((userCredential) => {
+                    // Éxito: onAuthStateChanged se encargará del resto
+                    loginLoader.style.display = 'none';
+                    btnLogin.classList.remove('hidden');
+                })
+                .catch((error) => {
+                    loginLoader.style.display = 'none';
+                    btnLogin.classList.remove('hidden');
+                    loginError.innerText = "Error: Credenciales inválidas o no autorizadas.";
+                    loginError.classList.remove('hidden');
+                });
+        });
+
+        // 6. Funciones Globales (Attach a window para que el HTML inline funcione)
+        window.logout = function() {
+            signOut(auth).catch((error) => console.error(error));
+        };
+
+        window.triggerAlert = function() {
+            alert("⚠️ CÓDIGO AZUL: Enviando alerta SMS a equipo de reanimación y anestesiología.");
+        };
+
+        // --- LÓGICA DE DOCUMENTACIÓN (PLANTILLAS MEJORADAS) ---
+        const templates = {
+            'ingreso': "FECHA/HORA:\nDIAGNÓSTICO PRESUNTIVO:\n\nANTECEDENTES RELEVANTES:\n- Alergias:\n- Anticoagulantes:\n\nEVALUACIÓN INICIAL:\n- Vía Aérea (Mallampati):\n- Glasgow:\n\nPLAN QUIRÚRGICO PROPUESTO:",
+            'evolucion': "FECHA/HORA:\nDÍAS POST-OP:\n\nSOAP:\nS (Subjetivo): Dolor EVA ( )/10, tolerancia oral.\nO (Objetivo): SV estables. Herida limpia, sin exudado. Drenajes serohemáticos.\nA (Análisis): Evolución favorable, sin signos SIRS.\nP (Plan): Iniciar deambulación (ERAS). Retiro de sonda foley.",
+            'preop': "CHECKLIST DE SEGURIDAD PREOPERATORIA (OMS):\n[ ] Identidad verificada\n[ ] Sitio quirúrgico marcado\n[ ] Consentimiento informado firmado\n[ ] Reserva de sangre confirmada\n\nAYUNO (Horas):",
+            'intraop': "DIAGNÓSTICO POSTOPERATORIO:\nCIRUJANO:\nANESTESIÓLOGO:\n\nHALLAZGOS:\nPROCEDIMIENTO:\n\nCOMPLICACIONES INTRAOP:\nSANGRADO ESTIMADO (ml):\nCONTEO DE TEXTILES: Completo",
+            'postop': "NOTA DE RECUPERACIÓN (PACU):\nESCALA ALDRETE: \n\nINDICACIONES:\n1. Analgesia IV (Horario):\n2. Profilaxis Trombosis:\n3. Criterios de alarma:",
+            'egreso': "RESUMEN CLÍNICO:\nPaciente evoluciona satisfactoriamente tras procedimiento.\n\nPLAN AMBULATORIO:\n- Antibiótico (Días):\n- Analgesia (Días):\n- Cuidados de herida:\n- Cita remoción puntos:"
+        };
+
+        const titles = {
+            'ingreso': 'Nota de Ingreso', 'evolucion': 'Evolución Diaria (SOAP)', 'preop': 'Protocolo Preoperatorio',
+            'intraop': 'Nota Operatoria', 'postop': 'Cuidados Postoperatorios (PACU)', 'egreso': 'Resumen de Egreso'
+        };
+
+        window.switchDoc = function(type, btn) {
+            document.querySelectorAll('.tab-btn-nih').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('doc-title').innerText = titles[type];
+            document.getElementById('doc-editor').value = templates[type];
+        };
+
+        // --- INICIALIZACIÓN DE GRÁFICOS (Solo cuando hay login) ---
+        let chartsInitialized = false;
+        function initDashboardScripts() {
+            if (chartsInitialized) return;
+            
+            document.getElementById('doc-editor').value = templates['ingreso'];
+
+            // Gráfico Balance Hídrico
+            const ctx = document.getElementById('mixedChart').getContext('2d');
+            new Chart(ctx, {
+                data: {
+                    labels: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00'],
+                    datasets: [
+                        { type: 'bar', label: 'Ingresos (cc)', data: [500, 300, 400, 200, 300, 400], backgroundColor: '#205493', stack: 'Stack 0' },
+                        { type: 'bar', label: 'Egresos (cc)', data: [150, 200, 350, 150, 250, 300], backgroundColor: '#aeb0b5', stack: 'Stack 1' },
+                        { type: 'line', label: 'Ritmo Diurético (ml/kg/h)', data: [0.9, 0.8, 1.1, 0.7, 0.9, 1.0], borderColor: '#0071bc', yAxisID: 'y1', tension: 0.3, pointBackgroundColor: '#0071bc' }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        y: { stacked: true, title: { display: true, text: 'Volumen (cc)'} },
+                        y1: { position: 'right', min: 0, max: 2, title: { display: true, text: 'R.D.'}, grid: { drawOnChartArea: false } }
+                    }
+                }
+            });
+
+            // Animación EKG
+            const canvas = document.getElementById('ekgCanvas');
+            const ekgCtx = canvas.getContext('2d');
+            let x = 0;
+            
+            function resizeCanvas() { canvas.width = canvas.parentElement.offsetWidth; canvas.height = canvas.parentElement.offsetHeight; }
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            function drawEKG() {
+                ekgCtx.fillStyle = 'rgba(10, 10, 10, 0.05)';
+                ekgCtx.fillRect(0,0, canvas.width, canvas.height);
+                ekgCtx.strokeStyle = '#4ade80';
+                ekgCtx.lineWidth = 1.5;
+                ekgCtx.beginPath(); ekgCtx.moveTo(x, canvas.height / 2);
+                x += 2;
+                let y = canvas.height / 2;
+                if (Math.random() > 0.97) { y -= 40; setTimeout(() => y += 50, 20); } 
+                else if (Math.random() > 0.95) { y -= 5; }
+                ekgCtx.lineTo(x, y); ekgCtx.stroke();
+                if(x > canvas.width) x = 0;
+                requestAnimationFrame(drawEKG);
+            }
+            drawEKG();
+            
+            chartsInitialized = true;
+        }
+    </script>
+</body>
+</html>
